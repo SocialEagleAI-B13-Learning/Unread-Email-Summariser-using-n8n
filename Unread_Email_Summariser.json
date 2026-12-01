@@ -1,0 +1,171 @@
+{
+  "name": "Unread Email Summariser",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f53f2561-02b4-412c-8d1a-711043310faa",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 5,
+        "filters": {
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "id": "cd42a0ef-8924-43df-b19a-c47e38a2a655",
+      "name": "Get 5 Unread Emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write ONE line (20 words maximum) describing this email. No greeting, no heading, no extra text.\\n\\nFrom: {{ $json.from }}\\nSubject: {{ $json.subject }}\\nPreview: {{ $json.snippet }}",
+        "options": {
+          "systemMessage": "You summarise email previews accurately. Return exactly one concise line of no more than 20 words. Do not invent details. No greeting, heading, bullets, quotation marks, or extra commentary."
+        }
+      },
+      "id": "f31bc93e-9fb1-43a2-9531-37eb1aa60c5b",
+      "name": "Summarise Each Email",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "id": "ae6c8d0b-be1e-4cb6-b312-61799ee3001f",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        700,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateIndividualFields",
+        "fieldsToAggregate": [
+          {
+            "fieldToAggregate": "output",
+            "renameField": false
+          }
+        ],
+        "options": {}
+      },
+      "id": "23d91dcf-bddf-4b9a-8cd3-7eefc115073a",
+      "name": "Combine 5 Summaries",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "YOUR_GMAIL_ADDRESS@gmail.com",
+        "subject": "Your 5 unread emails",
+        "message": "={{ $json.output.join('\\n\\n') }}",
+        "options": {}
+      },
+      "id": "bba47114-969e-4aa1-8e95-11914b526c92",
+      "name": "Email Summaries to Me",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1180,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get 5 Unread Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get 5 Unread Emails": {
+      "main": [
+        [
+          {
+            "node": "Summarise Each Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise Each Email": {
+      "main": [
+        [
+          {
+            "node": "Combine 5 Summaries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarise Each Email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine 5 Summaries": {
+      "main": [
+        [
+          {
+            "node": "Email Summaries to Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1c9365f1-b7e6-4fc5-83c8-f89b0e6e2f84",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
